@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TIAGO SESI SENAI</title>
+  <meta name="description" content="Área pessoal para armazenar códigos/anotações e uma agenda com calendário — totalmente offline usando localStorage." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%236a5acd'/%3E%3Cstop offset='1' stop-color='%2300d4ff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' rx='18' fill='url(%23g)'/%3E%3Ctext x='50' y='62' font-size='52' text-anchor='middle' fill='white' font-family='Segoe UI, Roboto, Arial' font-weight='700'%3ET%3C/text%3E%3C/svg%3E" />
+  <style>
+    :root{
+      --bg: #0f1117;          /* fundo principal */
+      --panel: #141826;       /* cartões */
+      --muted: #9aa4bf;       /* textos secundários */
+      --text: #e6e9f5;        /* textos principais */
+      --brand: #7c5cff;       /* roxo */
+      --brand-2: #00d4ff;     /* ciano */
+      --ok: #22c55e;          /* verde */
+      --warn: #f59e0b;        /* amarelo */
+      --err: #ef4444;         /* vermelho */
+      --ring: 0 0 0 3px rgba(124,92,255,.25);
+      --shadow: 0 10px 25px rgba(0,0,0,.35);
+      --radius: 16px;
+    }
+    *{box-sizing: border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; color:var(--text);
+      background:
+        radial-gradient(1200px 600px at 20% -10%, rgba(124,92,255,.25), transparent 60%),
+        radial-gradient(1000px 500px at 110% 10%, rgba(0,212,255,.20), transparent 60%),
+        linear-gradient(180deg, #0b0d13, #0f1117);
+      min-height:100vh;
+    }
+    header{
+      position:sticky; top:0; z-index:50;
+      backdrop-filter:saturate(1.2) blur(10px);
+      background:linear-gradient(90deg, rgba(20,24,38,.8), rgba(20,24,38,.6));
+      border-bottom:1px solid rgba(255,255,255,.08);
+    }
+    .container{max-width:1200px; margin:0 auto; padding:16px;}
+    .brand{
+      display:flex; align-items:center; gap:12px; font-weight:800; letter-spacing:.4px; font-size:20px;
+    }
+    .brand .logo{width:36px; height:36px; border-radius:12px; background:linear-gradient(135deg, var(--brand), var(--brand-2)); display:grid; place-items:center; box-shadow:0 8px 24px rgba(124,92,255,.35)}
+    .brand .logo span{font-weight:900}
+    nav{display:flex; gap:8px; flex-wrap:wrap}
+    .topbar{display:flex; align-items:center; justify-content:space-between; gap:16px}
+
+    .tab{appearance:none; border:1px solid rgba(255,255,255,.08); background:transparent; color:var(--text);
+      padding:10px 14px; border-radius:10px; cursor:pointer; transition:.2s transform, .2s background, .2s border;
+    }
+    .tab:hover{transform:translateY(-1px); border-color:rgba(255,255,255,.18)}
+    .tab.active{background:linear-gradient(135deg, rgba(124,92,255,.25), rgba(0,212,255,.25)); border-color:transparent}
+
+    main{max-width:1200px; margin:24px auto; padding:0 16px;}
+    .grid{display:grid; grid-template-columns: 1.1fr .9fr; gap:20px}
+    @media (max-width: 980px){ .grid{grid-template-columns: 1fr} }
+
+    .card{background:var(--panel); border:1px solid rgba(255,255,255,.08); border-radius:var(--radius); box-shadow:var(--shadow)}
+    .card h2{margin:0 0 12px 0; font-size:18px}
+    .card .head{display:flex; align-items:center; justify-content:space-between; gap:12px; padding:18px; border-bottom:1px solid rgba(255,255,255,.06)}
+    .card .body{padding:18px}
+
+    .row{display:flex; gap:10px; align-items:center; flex-wrap:wrap}
+    input[type="text"], select, textarea, input[type="date"]{
+      width:100%; padding:12px 14px; border-radius:12px; border:1px solid rgba(255,255,255,.12);
+      background:#0c0f1a; color:var(--text); outline:none; transition:.15s border, .15s box-shadow;
+    }
+    textarea{min-height:160px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace}
+    input:focus, select:focus, textarea:focus{border-color:transparent; box-shadow: var(--ring)}
+
+    .btn{appearance:none; border:none; background:linear-gradient(135deg, var(--brand), var(--brand-2)); color:white; font-weight:700;
+      padding:11px 14px; border-radius:12px; cursor:pointer; box-shadow:0 10px 24px rgba(0,212,255,.25); transition:.18s transform, .18s filter;
+    }
+    .btn:hover{transform:translateY(-1px)}
+    .btn.ghost{background:transparent; border:1px dashed rgba(255,255,255,.18); color:var(--muted); box-shadow:none}
+    .btn.icon{display:inline-flex; align-items:center; gap:8px}
+    .btn.small{padding:8px 10px; font-size:13px; border-radius:10px}
+    .btn.red{background:linear-gradient(135deg, #ef4444, #f97316)}
+    .btn.gray{background:#20263a; color:#d2d8ee; box-shadow:none}
+
+    .list{display:grid; gap:10px}
+    .item{padding:14px; border-radius:12px; border:1px solid rgba(255,255,255,.08); background:#101426}
+    .meta{font-size:12px; color:var(--muted)}
+    .split{display:flex; gap:10px; align-items:center; justify-content:space-between}
+
+    .tags{display:flex; gap:6px; flex-wrap:wrap}
+    .tag{font-size:11px; padding:4px 8px; border-radius:999px; background:rgba(124,92,255,.18); border:1px solid rgba(124,92,255,.35)}
+
+    .toolbar{display:flex; gap:8px; flex-wrap:wrap}
+
+    .empty{padding:18px; border-radius:12px; border:1px dashed rgba(255,255,255,.15); color:var(--muted); text-align:center}
+
+    /* Calendário */
+    .calendar{display:grid; gap:10px}
+    .cal-head{display:flex; align-items:center; justify-content:space-between}
+    .cal-grid{display:grid; grid-template-columns:repeat(7,1fr); gap:8px}
+    .dow{font-size:12px; color:var(--muted); text-align:center}
+    .day{height:110px; border-radius:12px; border:1px solid rgba(255,255,255,.08); background:#0f1324; padding:8px; display:flex; flex-direction:column; gap:6px}
+    .day .n{font-size:12px; color:var(--muted)}
+    .day.today{outline:2px solid rgba(0,212,255,.45)}
+    .day .events{display:flex; flex-direction:column; gap:6px; overflow:auto}
+    .pill{font-size:11px; padding:4px 6px; border-radius:8px; background:rgba(0,212,255,.18); border:1px solid rgba(0,212,255,.35)}
+    .other{opacity:.45}
+    .clickable{cursor:pointer}
+
+    /* Modal */
+    dialog{border:none; border-radius:16px; padding:0; background:var(--panel); color:var(--text); width:min(560px, 92vw)}
+    dialog::backdrop{backdrop-filter: blur(3px); background:rgba(0,0,0,.35)}
+    .modal-head{padding:16px 18px; border-bottom:1px solid rgba(255,255,255,.08); font-weight:800}
+    .modal-body{padding:18px}
+
+    .kbd{font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; background:#0c0f1a; padding:2px 6px; border-radius:6px; border:1px solid rgba(255,255,255,.12); font-size:12px}
+
+    footer{max-width:1200px; margin:32px auto; padding:0 16px; color:var(--muted); font-size:12px; text-align:center}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container topbar">
+      <div class="brand">
+        <div class="logo"><span>TS</span></div>
+        <div>
+          <div style="font-size:14px; color:var(--muted); line-height:1">Página</div>
+          <div style="font-size:18px; font-weight:800; letter-spacing:.3px">TIAGO SESI SENAI</div>
+        </div>
+      </div>
+      <nav>
+        <button class="tab active" data-tab="codes">Códigos</button>
+        <button class="tab" data-tab="agenda">Agenda</button>
+        <button class="tab" data-tab="dashboard">Dashboard</button>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- DASHBOARD -->
+    <section id="tab-dashboard" class="tabview" hidden>
+      <div class="grid">
+        <div class="card">
+          <div class="head"><h2>Resumo</h2></div>
+          <div class="body">
+            <div class="row" style="gap:16px; flex-wrap:wrap">
+              <div class="item" style="flex:1; min-width:220px">
+                <div class="meta">Total de códigos</div>
+                <div id="statCodes" style="font-size:28px; font-weight:900">0</div>
+              </div>
+              <div class="item" style="flex:1; min-width:220px">
+                <div class="meta">Próximos 7 dias</div>
+                <div id="statEvents7" style="font-size:28px; font-weight:900">0</div>
+              </div>
+              <div class="item" style="flex:1; min-width:220px">
+                <div class="meta">Eventos totais</div>
+                <div id="statEvents" style="font-size:28px; font-weight:900">0</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="head split">
+            <h2>Backup & Restauração</h2>
+            <div class="toolbar">
+              <button class="btn small gray" id="btnExport">Exportar .json</button>
+              <label class="btn small ghost clickable" for="fileImport">Importar .json</label>
+              <input id="fileImport" type="file" accept="application/json" hidden />
+            </div>
+          </div>
+          <div class="body">
+            <p class="meta">Baixe um arquivo com todos os seus códigos e eventos para guardar com segurança. Depois, você pode restaurar tudo com um clique.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CÓDIGOS -->
+    <section id="tab-codes" class="tabview">
+      <div class="grid">
+        <div class="card">
+          <div class="head split">
+            <h2>Novo código / anotação</h2>
+            <div class="toolbar">
+              <button class="btn small gray" id="btnClearForm">Limpar</button>
+              <button class="btn small" id="btnSaveCode">Salvar</button>
+            </div>
+          </div>
+          <div class="body">
+            <div class="row">
+              <input id="codeTitle" type="text" placeholder="Título (ex.: Controle Servo com Joystick)" />
+              <div class="row" style="flex:1">
+                <select id="codeLang" style="flex:1; min-width:180px">
+                  <option value="txt">Texto</option>
+                  <option value="c">C / C++ (Arduino)</option>
+                  <option value="py">Python</option>
+                  <option value="js">JavaScript</option>
+                  <option value="html">HTML</option>
+                  <option value="css">CSS</option>
+                </select>
+                <input id="codeTags" type="text" placeholder="Tags (separe por vírgula)" style="flex:2"/>
+              </div>
+              <textarea id="codeBody" placeholder="Cole seu código ou escreva suas notas aqui..."></textarea>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="head split">
+            <h2>Meus códigos</h2>
+            <div class="toolbar">
+              <input id="codeSearch" type="text" placeholder="Buscar por título, tag ou conteúdo..." style="min-width:220px"/>
+              <select id="tagFilter" style="min-width:180px"><option value="">Filtrar por tag</option></select>
+            </div>
+          </div>
+          <div class="body">
+            <div id="codeList" class="list"></div>
+            <div id="codeEmpty" class="empty" hidden>Nenhum código ainda. Salve o primeiro no formulário ao lado! ✨</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- AGENDA -->
+    <section id="tab-agenda" class="tabview" hidden>
+      <div class="grid">
+        <div class="card">
+          <div class="head split">
+            <h2>Calendário</h2>
+            <div class="toolbar">
+              <button class="btn small gray" id="prevMonth">◀</button>
+              <button class="btn small gray" id="btnToday">Hoje</button>
+              <button class="btn small gray" id="nextMonth">▶</button>
+            </div>
+          </div>
+          <div class="body">
+            <div class="calendar">
+              <div class="cal-head split">
+                <div>
+                  <div class="meta">Mês</div>
+                  <div id="calLabel" style="font-size:22px; font-weight:900">—</div>
+                </div>
+                <div class="toolbar">
+                  <button class="btn small" id="btnNewEvent">Novo evento</button>
+                  <button class="btn small gray" id="btnExportICS">Exportar .ics</button>
+                </div>
+              </div>
+              <div class="cal-grid" id="dowGrid"></div>
+              <div class="cal-grid" id="dayGrid"></div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="head split">
+            <h2>Lista de eventos</h2>
+            <div class="toolbar">
+              <input type="text" id="eventSearch" placeholder="Buscar evento..." />
+            </div>
+          </div>
+          <div class="body">
+            <div id="eventList" class="list"></div>
+            <div id="eventEmpty" class="empty" hidden>Sem eventos. Clique em <span class="kbd">Novo evento</span> para criar um 🔔</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal de Evento -->
+  <dialog id="eventModal">
+    <div class="modal-head">Evento</div>
+    <form method="dialog" id="eventForm">
+      <div class="modal-body">
+        <div class="row">
+          <input type="hidden" id="eventId" />
+          <input id="eventTitle" type="text" placeholder="Título (ex.: Prova de Eletrônica)" required />
+          <div class="row">
+            <input id="eventDate" type="date" required />
+            <input id="eventTime" type="time" />
+          </div>
+          <textarea id="eventNotes" placeholder="Notas (sala, professor, materiais...)"></textarea>
+        </div>
+        <div class="row" style="justify-content:flex-end; margin-top:12px">
+          <button class="btn gray" value="cancel">Cancelar</button>
+          <button class="btn" id="eventSaveBtn" value="default">Salvar</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Toast simples -->
+  <div id="toast" style="position:fixed; left:50%; transform:translateX(-50%); bottom:22px; background:#151b2d; border:1px solid rgba(255,255,255,.12); padding:12px 16px; border-radius:12px; display:none; box-shadow:var(--shadow)"></div>
+
+  <footer>
+    Feito para <strong>TIAGO SESI SENAI</strong> · Funciona 100% offline (localStorage). Dica: use <span class="kbd">Ctrl</span> + <span class="kbd">S</span> para salvar o arquivo no seu computador.
+  </footer>
+
+  <script>
+    // ========= UTIL =========
+    const $ = (sel, root=document) => root.querySelector(sel);
+    const $$ = (sel, root=document) => Array.from(root.querySelectorAll(sel));
+    const toast = (msg) => { const el = $('#toast'); el.textContent = msg; el.style.display = 'block'; clearTimeout(el._t); el._t = setTimeout(()=> el.style.display='none', 2200)};
+
+    // ========= STORAGE =========
+    const DB = {
+      get(){
+        try{ return JSON.parse(localStorage.getItem('tiago_sesi_senai_db')||'{"codes":[],"events":[]}') }catch{ return {codes:[], events:[]} }
+      },
+      set(data){ localStorage.setItem('tiago_sesi_senai_db', JSON.stringify(data)) },
+      wipe(){ localStorage.removeItem('tiago_sesi_senai_db') }
+    }
+
+    // ========= TABS =========
+    const tabs = $$('.tab');
+    const views = $$('.tabview');
+    tabs.forEach(btn=> btn.addEventListener('click', ()=>{
+      tabs.forEach(b=> b.classList.remove('active'));
+      btn.classList.add('active');
+      const id = btn.dataset.tab; // codes | agenda | dashboard
+      views.forEach(v=> v.hidden = true);
+      $('#tab-'+id).hidden = false;
+      saveUIState();
+      if(id==='agenda') renderCalendar();
+      if(id==='dashboard') refreshStats();
+      if(id==='codes') renderCodes();
+    }))
+
+    function loadUIState(){
+      const s = JSON.parse(localStorage.getItem('tiago_ui_state')||'{}');
+      if(s.tab){ const t = tabs.find(x=> x.dataset.tab===s.tab); if(t){ t.click() } }
+    }
+    function saveUIState(){
+      const active = tabs.find(x=> x.classList.contains('active'))?.dataset.tab;
+      localStorage.setItem('tiago_ui_state', JSON.stringify({tab:active}))
+    }
+
+    // ========= CÓDIGOS =========
+    let editingCodeId = null;
+
+    function codeTagsArray(str){ return (str||'').split(',').map(t=>t.trim()).filter(Boolean) }
+
+    function renderCodes(){
+      const db = DB.get();
+      const list = $('#codeList');
+      const empty = $('#codeEmpty');
+      const search = $('#codeSearch').value.toLowerCase();
+      const tagFilter = $('#tagFilter').value;
+
+      // montar tags únicas
+      const allTags = [...new Set(db.codes.flatMap(c=>c.tags||[]))].sort();
+      const sel = $('#tagFilter');
+      const current = sel.value;
+      sel.innerHTML = '<option value="">Filtrar por tag</option>' + allTags.map(t=>`<option ${t===current?'selected':''}>${t}</option>`).join('');
+
+      const filtered = db.codes.filter(c=>{
+        const inSearch = !search || [c.title, c.body, (c.tags||[]).join(' ')].join(' ').toLowerCase().includes(search);
+        const inTag = !tagFilter || (c.tags||[]).includes(tagFilter);
+        return inSearch && inTag;
+      });
+
+      list.innerHTML = '';
+      filtered.forEach(c=> list.appendChild(codeItem(c)));
+      empty.hidden = filtered.length>0;
+    }
+
+    function codeItem(c){
+      const el = document.createElement('div');
+      el.className = 'item';
+      el.innerHTML = `
+        <div style="display:flex; gap:10px; align-items:flex-start; justify-content:space-between">
+          <div style="flex:1; min-width:200px">
+            <div style="font-weight:800">${escapeHtml(c.title||'Sem título')}</div>
+            <div class="meta">${(c.lang||'txt').toUpperCase()} · ${new Date(c.updatedAt||c.createdAt).toLocaleString()}</div>
+            <div class="tags" style="margin-top:6px">${(c.tags||[]).map(t=>`<span class='tag'>${escapeHtml(t)}</span>`).join('')}</div>
+          </div>
+          <div class="toolbar">
+            <button class="btn small gray" data-act="view">Ver</button>
+            <button class="btn small" data-act="edit">Editar</button>
+            <button class="btn small red" data-act="del">Remover</button>
+          </div>
+        </div>`;
+
+      el.querySelector('[data-act="view"]').onclick = ()=> viewCode(c);
+      el.querySelector('[data-act="edit"]').onclick = ()=> editCode(c.id);
+      el.querySelector('[data-act="del"]').onclick = ()=> deleteCode(c.id);
+      return el;
+    }
+
+    function escapeHtml(str=''){ return str.replace(/[&<>"']/g, m=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#039;"}[m])) }
+
+    function viewCode(c){
+      const dlg = document.createElement('dialog');
+      dlg.innerHTML = `
+        <div class="modal-head">${escapeHtml(c.title||'Sem título')}</div>
+        <div class="modal-body">
+          <div class="meta">${(c.lang||'txt').toUpperCase()} · ${new Date(c.updatedAt||c.createdAt).toLocaleString()}</div>
+          <pre style="white-space:pre-wrap; background:#0c0f1a; padding:14px; border-radius:12px; border:1px solid rgba(255,255,255,.12); margin-top:10px; overflow:auto"><code>${escapeHtml(c.body||'')}</code></pre>
+          <div class="tags" style="margin-top:10px">${(c.tags||[]).map(t=>`<span class='tag'>${escapeHtml(t)}</span>`).join('')}</div>
+          <div class="row" style="justify-content:flex-end; margin-top:12px">
+            <button class="btn gray" value="cancel">Fechar</button>
+          </div>
+        </div>`;
+      document.body.appendChild(dlg);
+      dlg.addEventListener('close', ()=> dlg.remove());
+      dlg.showModal();
+    }
+
+    function editCode(id){
+      const db = DB.get();
+      const c = db.codes.find(x=> x.id===id);
+      if(!c) return;
+      editingCodeId = id;
+      $('#codeTitle').value = c.title||'';
+      $('#codeLang').value = c.lang||'txt';
+      $('#codeTags').value = (c.tags||[]).join(', ');
+      $('#codeBody').value = c.body||'';
+      tabs.find(x=> x.dataset.tab==='codes').click();
+      toast('Editando código: ' + (c.title||'Sem título'))
+    }
+
+    function deleteCode(id){
+      if(!confirm('Remover este código?')) return;
+      const db = DB.get();
+      const idx = db.codes.findIndex(x=> x.id===id);
+      if(idx>=0){ db.codes.splice(idx,1); DB.set(db); renderCodes(); refreshStats(); toast('Código removido.') }
+    }
+
+    $('#btnSaveCode').onclick = () => {
+      const title = $('#codeTitle').value.trim();
+      const lang = $('#codeLang').value;
+      const tags = codeTagsArray($('#codeTags').value);
+      const body = $('#codeBody').value.trim();
+      if(!title && !body){ toast('Digite um título ou conteúdo.'); return }
+      const db = DB.get();
+      if(editingCodeId){
+        const c = db.codes.find(x=> x.id===editingCodeId);
+        if(c){ Object.assign(c, {title, lang, tags, body, updatedAt: Date.now()}); }
+        editingCodeId = null;
+        toast('Código atualizado.');
+      } else {
+        db.codes.unshift({ id: crypto.randomUUID(), title, lang, tags, body, createdAt: Date.now(), updatedAt: Date.now() });
+        toast('Código salvo.');
+      }
+      DB.set(db);
+      $('#btnClearForm').click();
+      renderCodes();
+      refreshStats();
+    }
+
+    $('#btnClearForm').onclick = () => { editingCodeId=null; $('#codeTitle').value=''; $('#codeLang').value='txt'; $('#codeTags').value=''; $('#codeBody').value=''; }
+    $('#codeSearch').oninput = renderCodes;
+    $('#tagFilter').onchange = renderCodes;
+
+    // ========= AGENDA / CALENDÁRIO =========
+    const DOW = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+    const dowGrid = $('#dowGrid');
+    const dayGrid = $('#dayGrid');
+    DOW.forEach(d=>{ const el=document.createElement('div'); el.className='dow'; el.textContent=d; dowGrid.appendChild(el) });
+
+    let currentMonth = new Date();
+
+    function startOfMonth(d){ const n=new Date(d); n.setDate(1); n.setHours(0,0,0,0); return n }
+    function endOfMonth(d){ const n=new Date(d); n.setMonth(n.getMonth()+1); n.setDate(0); n.setHours(23,59,59,999); return n }
+
+    function fmtDateInput(d){ return d.toISOString().slice(0,10) }
+
+    function renderCalendar(){
+      const db = DB.get();
+      const start = startOfMonth(currentMonth);
+      const end = endOfMonth(currentMonth);
+      const firstDow = start.getDay();
+      const daysInMonth = end.getDate();
+
+      $('#calLabel').textContent = start.toLocaleString('pt-BR', {month:'long', year:'numeric'});
+
+      dayGrid.innerHTML = '';
+
+      // dias anteriores para completar a grade
+      const prev = new Date(start);
+      prev.setDate(1 - firstDow);
+
+      for(let i=0;i<42;i++){
+        const d = new Date(prev); d.setDate(prev.getDate()+i);
+        const isCurrent = d.getMonth()===start.getMonth();
+        const isToday = fmtDateInput(d) === fmtDateInput(new Date());
+        const cell = document.createElement('div');
+        cell.className = 'day clickable ' + (isCurrent?'':'other ') + (isToday?'today':'');
+        cell.dataset.date = fmtDateInput(d);
+        cell.innerHTML = `<div class="n">${d.getDate()}</div><div class="events"></div>`;
+
+        // eventos do dia
+        const dayEvents = db.events.filter(e=> e.date === cell.dataset.date).sort((a,b)=> (a.time||'').localeCompare(b.time||''));
+        const eventsEl = cell.querySelector('.events');
+        dayEvents.forEach(e=>{
+          const pill = document.createElement('div'); pill.className='pill'; pill.textContent = (e.time? e.time+' · ' : '') + e.title; eventsEl.appendChild(pill);
+        })
+
+        cell.onclick = ()=> openEventModal({date: cell.dataset.date});
+        dayGrid.appendChild(cell);
+      }
+
+      renderEventList();
+    }
+
+    function renderEventList(){
+      const db = DB.get();
+      const q = $('#eventSearch').value.toLowerCase();
+      const list = $('#eventList');
+      const empty = $('#eventEmpty');
+
+      const items = db.events
+        .slice()
+        .sort((a,b)=> (a.date+a.time).localeCompare(b.date+b.time))
+        .filter(e=> !q || [e.title, e.notes, e.date, e.time].join(' ').toLowerCase().includes(q));
+
+      list.innerHTML = '';
+      items.forEach(e=> list.appendChild(eventItem(e)));
+      empty.hidden = items.length>0;
+      refreshStats();
+    }
+
+    function eventItem(e){
+      const el = document.createElement('div');
+      el.className = 'item';
+      el.innerHTML = `
+        <div class="split">
+          <div>
+            <div style="font-weight:800">${escapeHtml(e.title)}</div>
+            <div class="meta">${e.date} ${e.time? '· '+e.time : ''}</div>
+            ${e.notes? `<div class="meta" style="margin-top:6px">${escapeHtml(e.notes)}</div>`:''}
+          </div>
+          <div class="toolbar">
+            <button class="btn small gray" data-act="edit">Editar</button>
+            <button class="btn small red" data-act="del">Remover</button>
+          </div>
+        </div>`
+      el.querySelector('[data-act="edit"]').onclick = ()=> openEventModal(e);
+      el.querySelector('[data-act="del"]').onclick = ()=> deleteEvent(e.id);
+      return el;
+    }
+
+    // Navegação calendário
+    $('#prevMonth').onclick = ()=>{ currentMonth.setMonth(currentMonth.getMonth()-1); renderCalendar() }
+    $('#nextMonth').onclick = ()=>{ currentMonth.setMonth(currentMonth.getMonth()+1); renderCalendar() }
+    $('#btnToday').onclick = ()=>{ currentMonth = new Date(); renderCalendar() }
+    $('#eventSearch').oninput = renderEventList;
+
+    // Modal de evento
+    function openEventModal(data={}){
+      const dlg = $('#eventModal');
+      $('#eventId').value = data.id||'';
+      $('#eventTitle').value = data.title||'';
+      $('#eventDate').value = data.date || fmtDateInput(new Date());
+      $('#eventTime').value = data.time||'';
+      $('#eventNotes').value = data.notes||'';
+      dlg.showModal();
+    }
+
+    $('#btnNewEvent').onclick = ()=> openEventModal({});
+
+    $('#eventForm').addEventListener('submit', (ev)=>{
+      ev.preventDefault();
+      const id = $('#eventId').value || crypto.randomUUID();
+      const data = { id, title: $('#eventTitle').value.trim(), date: $('#eventDate').value, time: $('#eventTime').value, notes: $('#eventNotes').value.trim() };
+      if(!data.title){ toast('Dê um título ao evento.'); return }
+      const db = DB.get();
+      const i = db.events.findIndex(x=> x.id===id);
+      if(i>=0) db.events[i] = data; else db.events.push(data);
+      DB.set(db);
+      $('#eventModal').close();
+      renderCalendar();
+      toast('Evento salvo.');
+    })
+
+    function deleteEvent(id){
+      if(!confirm('Remover este evento?')) return;
+      const db = DB.get();
+      const i = db.events.findIndex(x=> x.id===id);
+      if(i>=0){ db.events.splice(i,1); DB.set(db); renderCalendar(); toast('Evento removido.') }
+    }
+
+    // Export / Import JSON
+    $('#btnExport').onclick = ()=>{
+      const blob = new Blob([JSON.stringify(DB.get(), null, 2)], {type:'application/json'});
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'tiago-sesi-senai-backup.json';
+      a.click();
+      URL.revokeObjectURL(a.href);
+      toast('Backup gerado.');
+    }
+
+    $('#fileImport').addEventListener('change', (e)=>{
+      const file = e.target.files[0]; if(!file) return;
+      const reader = new FileReader();
+      reader.onload = ()=>{
+        try{ const data = JSON.parse(reader.result); if(data.codes && data.events){ DB.set(data); toast('Backup importado.'); renderCodes(); renderCalendar(); refreshStats(); } else { throw new Error('Formato inválido') } }
+        catch(err){ alert('Arquivo inválido: ' + err.message) }
+      }
+      reader.readAsText(file);
+      e.target.value = '';
+    })
+
+    // Exportar .ics (calendário)
+    function toICS(){
+      const {events} = DB.get();
+      const lines = [
+        'BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//TIAGO SESI SENAI//Agenda//PT-BR'
+      ];
+      for(const e of events){
+        const dt = e.date.replace(/-/g,'');
+        const tm = (e.time||'00:00').replace(':','') + '00';
+        lines.push('BEGIN:VEVENT');
+        lines.push('UID:'+e.id);
+        lines.push('DTSTAMP:'+dt+'T'+tm+'Z');
+        lines.push('DTSTART:'+dt+'T'+tm+'Z');
+        lines.push('SUMMARY:'+escICS(e.title));
+        if(e.notes) lines.push('DESCRIPTION:'+escICS(e.notes));
+        lines.push('END:VEVENT');
+      }
+      lines.push('END:VCALENDAR');
+      return lines.join('\r\n');
+    }
+    function escICS(s=''){ return s.replace(/[\n\r,;\\]/g, m=> ({'\n':'\\n','\r':'',';':'\\;','\\':'\\\\',',':'\\,'}[m])) }
+    $('#btnExportICS').onclick = ()=>{
+      const blob = new Blob([toICS()], {type:'text/calendar'});
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download='tiago-sesi-senai.ics'; a.click(); URL.revokeObjectURL(a.href);
+      toast('Arquivo .ics gerado.');
+    }
+
+    // ========= STATS =========
+    function refreshStats(){
+      const db = DB.get();
+      $('#statCodes').textContent = db.codes.length;
+      $('#statEvents').textContent = db.events.length;
+      // 7 dias
+      const now = new Date();
+      const next7 = new Date(); next7.setDate(now.getDate()+7);
+      const c = db.events.filter(e=> new Date(e.date) >= new Date(now.toDateString()) && new Date(e.date) <= next7).length;
+      $('#statEvents7').textContent = c;
+    }
+
+    // ========= INIT =========
+    function init(){
+      renderCodes();
+      renderCalendar();
+      refreshStats();
+      loadUIState();
+    }
+    init();
+  </script>
+</body>
+</html>
